@@ -5,7 +5,7 @@ const asciiWhitespace: array<string> = [" ", "\t", "\n", "\r"]
 // 89 printable ASCII characters, I counted them with my fingers
 const printableASCII: array<string> = [
     " ",
-    "!", "\"", "#", "$", "%", "&", "'", '"',
+    "!", "\"", "#", "$", "%", "&", "\'",
     "(", ")", "*", "+", ",", "-", ".", "/",
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
     ":", ";", "<", "=", ">", "?", "@",
