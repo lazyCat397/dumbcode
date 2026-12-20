@@ -1,0 +1,26 @@
+// bleh-fier.spg
+if (
+    @file.exists(
+        "./Spaghetti/tests-syntax/bleh"
+    ) && (true or true)
+) {
+    @file.write("./Spaghetti/tests-syntax/bleh", "");
+    let i: u16;
+    let fuckYou: i64;
+
+    while (i < 999) {
+        if (fuckYou == 1) {
+            @file.append(
+                "./Spaghetti/tests-syntax/bleh",
+                "blehhh"
+            );
+        } else {
+            @file.appendLine(
+                "./Spaghetti/tests-syntax/bleh",
+                "blahhhh"
+            ); 
+        }
+        fuckYou = @math.random(1, 2);
+        i++;
+    }
+}
