@@ -5,3 +5,4 @@ local function outer()
     return inner
 end
 -- maybe? yeah, maybe
+outer()
