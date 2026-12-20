@@ -1,0 +1,44 @@
+attach #gl;
+
+// basic window, glsl files and frame setup
+const WINDOW = gl.window(480, 360, "triangle");
+
+const VS: string = @file.read("../vs_fs/vs.glsl");
+const FS: string = @file.read("../vs_fs/fs.glsl");
+struct Frame { scale: f64 }
+
+// shadering
+const shader = WINDOW.program(VS, FS);
+
+// triangle mesh
+const data: MeshData = MeshData {
+    vertices: [
+        // positions          normal            UV           color
+          -0.8, -0.8, 0.0,    0.0, 0.0, 1.0,    0.0, 0.0,    1.0, 0.0, 0.0,
+           0.8, -0.8, 0.0,    0.0, 0.0, 1.0,    1.0, 0.0,    0.0, 1.0, 0.0,
+           0.0,  0.8, 0.0,    0.0, 0.0, 1.0,    0.5, 1.0,    0.0, 0.0, 1.0
+    ], indices: [0, 1, 2] 
+};
+const mesh = WINDOW.mesh(data);
+
+// little running state just so we can manually close the window
+let running: bool = true;
+
+// main render loop
+while (running && WINDOW.open()) {
+    let dt = WINDOW.nextFrame();
+    // ^^^ we need this so the next frame is presented and the screen is kept alive
+
+    // exit
+    if (WINDOW.keyPressed("escape")) {
+        running = false;
+    }
+    // render
+    WINDOW.clear(0.05, 0.05, 0.08, 1.0);
+    WINDOW.draw(shader, mesh, Frame {
+        scale: 1.0
+    });
+}
+
+println("bye!!");
+WINDOW.kill();
