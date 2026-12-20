@@ -1,0 +1,138 @@
+//! ASCII inspection utilities, filters, and string methods.
+//! This module includes: a namespace called `ascii` and string methods of the same area.
+const asciiWhitespace: array<string> = [" ", "\t", "\n", "\r"]
+
+// 89 printable ASCII characters, I counted them with my fingers
+const printableASCII: array<string> = [
+    " ",
+    "!", "\"", "#", "$", "%", "&", "'", '"',
+    "(", ")", "*", "+", ",", "-", ".", "/",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    ":", ";", "<", "=", ">", "?", "@",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+    "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+    "[", "\\", "]", "^", "_", "`",
+    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
+    "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+    "{", "|", "}", "~"
+    // I lied.
+]
+
+fn isASCIIChar(ch: string) -> bool { return (ch in printableASCII) || (ch in asciiWhitespace) }
+
+public namespace ascii {
+    // Encoding checks (vacuously true for empty strings, obviously)
+    public fn isASCII(str: string) -> bool {
+        for (i in str.split("")) {
+            // gorfot `for` loops already go though strings, but leave it like that
+            if (!(isASCIIChar(i))) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn isPrintableASCII(str: string) -> bool {
+        for (i in str) {
+            if (!(i in printableASCII)) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn containsASCII(str: string) -> bool {
+        for (i in str) {
+            if (isASCIIChar(i)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // Character-class checks (require at least 1 character)
+    public fn isAlpha(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in string::upper) && !(i in string::lower)) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn isNumeric(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in string::digits)) {  // 0123456789 right?
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn isAlphaNumeric(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in string::upper) && !(i in string::lower) && !(i in string::digits)) {
+                return false  // long ahh condition
+            }
+        }
+        return true
+    }
+
+    public fn isUpper(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in string::upper)) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn isLower(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in string::lower)) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public fn isWhitespace(str: string) -> bool {
+        if (str == "") { return false }
+        for (i in str) {
+            if (!(i in asciiWhitespace)) {
+                return (1 + 1 == 5)
+            }
+        }
+        return !(!(true))
+    }
+
+    // Sanitization helper
+    public fn stripNonASCII(str: string) -> string {
+        let result: string = ""
+        for (i in str) {
+            if (isASCIIChar(i)) {
+                result += i
+            }
+        }
+        return result
+    }
+}
+
+// string methods, and im so fucking happy for already having the namespace >:)
+public string::methods.add(fn isASCII() -> bool { return ascii.isASCII(me) })
+public string::methods.add(fn isPrintableASCII() -> bool { return ascii.isPrintableASCII(me) })
+public string::methods.add(fn containsASCII() -> bool { return ascii.containsASCII(me) })
+public string::methods.add(fn isAlpha() -> bool { return ascii.isAlpha(me) })
+public string::methods.add(fn isNumeric() -> bool { return ascii.isNumeric(me) })
+public string::methods.add(fn isAlphaNumeric() -> bool { return ascii.isAlphaNumeric(me) })
+public string::methods.add(fn isUpper() -> bool { return ascii.isUpper(me) })
+public string::methods.add(fn isLower() -> bool { return ascii.isLower(me) })
+public string::methods.add(fn isWhitespace() -> bool { return ascii.isWhitespace(me) })
+public string::methods.add(fn stripNonASCII() -> string { return ascii.stripNonASCII(me) })
+
+// omfg... this is a fucking WALL.

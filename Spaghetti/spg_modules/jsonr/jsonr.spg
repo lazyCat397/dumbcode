@@ -1,0 +1,1000 @@
+/*
+    jsonr - a JSON reader written in Spaghetti.
+
+    My first attempt at making something bigger than a couple of helper
+    functions. It parses JSON into a tree so we don't have to parse the
+    same text every time we want to get something from it.
+
+    Usage:
+
+    attach "jsonr.spg"
+
+    let doc = jsonr.parse("{\"user\": {\"id\": 7, \"tags\": [\"a\", \"b\"]}}")
+
+    println(doc.getInt("user.id", 0))
+    println(doc.getString("user.tags.1", ""))
+
+    for (k, v in doc.vals) {
+        println(k)
+    }
+
+    Some things worth knowing:
+
+    - Follows the JSON syntax rules (no trailing commas, etc).
+    - Duplicate keys are rejected.
+    - Numbers keep their original text.
+    - Large integers are stored as floats if they don't fit.
+    - String escapes and unicode are supported.
+    - Errors include a line and column.
+    - A BOM at the beginning is ignored.
+    - Paths use dots, so a literal dot in a key needs to be escaped.
+
+    Hopefully I didn't forget anything.
+*/
+
+fn buildControl() -> string {
+    let result = ""
+
+    for (i in 0..32) {
+        result += @char.fromCode(i)
+    }
+
+    return result
+}
+
+const CONTROL = buildControl()
+
+
+// The JSON value. Yes, all these fields in one struct.
+// Only some of them are actually used depending on kind.
+
+public struct Json {
+    public kind: string,
+    public text: string,
+    public ival: int,
+    public fval: float,
+    public bval: bool,
+    public items: array<Json>,
+    public vals: map<string, Json>
+
+    public fn size() -> int {
+        if (me.kind == "array") {
+            return @array.len(me.items)
+        }
+
+        if (me.kind == "object") {
+            return @map.len(me.vals)
+        }
+
+        return 0
+    }
+
+    public fn has(key: string) -> bool {
+        if (me.kind != "object") {
+            return false
+        }
+
+        return me.vals.has(key)
+    }
+
+    public fn get(key: string) -> Json? {
+        if (me.kind != "object") {
+            return none
+        }
+
+        if (!me.vals.has(key)) {
+            return none
+        }
+
+        return me.vals[key]
+    }
+
+    public fn at(i: int) -> Json? {
+        if (me.kind != "array") {
+            return none
+        }
+
+        if (i < 0 || i >= @array.len(me.items)) {
+            return none
+        }
+
+        return me.items[i]
+    }
+
+    // Gets something by following a path like "user.address.city".
+    // Arrays can also be accessed using their index.
+    public fn path(p: string) -> Json? {
+        let current = me
+
+        if (p == "") {
+            return current
+        }
+
+        let parts = splitPath(p)
+
+        for (part in parts) {
+            if (current.kind == "object") {
+                if (!current.vals.has(part)) {
+                    return none
+                }
+
+                current = current.vals[part]
+            } elif (current.kind == "array") {
+                if (!isIndex(part)) {
+                    return none
+                }
+
+                let index = @into.int(part)
+
+                if (index < 0 || index >= @array.len(current.items)) {
+                    return none
+                }
+
+                current = current.items[index]
+            } else {
+                return none
+            }
+        }
+
+        return current
+    }
+
+    // Typed getters. The fallback is used when the value is missing or null.
+    // If the value exists but has the wrong type, we complain.
+
+    public fn getString(p: string, fallback: string) -> string {
+        let value = me.path(p)
+
+        if (value == none) {
+            return fallback
+        }
+
+        if (value.kind == "null") {
+            return fallback
+        }
+
+        if (value.kind != "string") {
+            throw "jsonr: ${whereIs(p)} is ${value.kind}, not a string"
+        }
+
+        return value.text
+    }
+
+    public fn getInt(p: string, fallback: int) -> int {
+        let value = me.path(p)
+
+        if (value == none) {
+            return fallback
+        }
+
+        if (value.kind == "null") {
+            return fallback
+        }
+
+        if (value.kind != "int") {
+            throw "jsonr: ${whereIs(p)} is ${value.kind}, not an integer"
+        }
+
+        return value.ival
+    }
+
+    public fn getFloat(p: string, fallback: float) -> float {
+        let value = me.path(p)
+
+        if (value == none) {
+            return fallback
+        }
+
+        if (value.kind == "null") {
+            return fallback
+        }
+
+        if (value.kind == "float") {
+            return value.fval
+        }
+
+        if (value.kind == "int") {
+            return @into.float(value.ival)
+        }
+
+        throw "jsonr: ${whereIs(p)} is ${value.kind}, not a number"
+    }
+
+    public fn getBool(p: string, fallback: bool) -> bool {
+        let value = me.path(p)
+
+        if (value == none) {
+            return fallback
+        }
+
+        if (value.kind == "null") {
+            return fallback
+        }
+
+        if (value.kind != "bool") {
+            throw "jsonr: ${whereIs(p)} is ${value.kind}, not a boolean"
+        }
+
+        return value.bval
+    }
+
+    // Turn the tree back into JSON.
+    // indent = 0 means everything stays on one line.
+
+    public fn dump(indent: int = 0) -> string {
+        let result: array<string> = []
+
+        writeJson(me, indent, 0, result)
+
+        return @array.join(result, "")
+    }
+}
+
+
+// The public API. Keeping it small for now.
+
+public namespace jsonr {
+
+    public fn parse(text: string, maxDepth: int = 256) -> Json {
+        return readDocument(text, maxDepth)
+    }
+
+    public fn isValid(text: string) -> bool {
+        try {
+            readDocument(text, 256)
+            return true
+        } catch (e: string) {
+            return false
+        }
+    }
+
+    public fn quote(s: string) -> string {
+        return quoteString(s)
+    }
+}
+
+
+// Some small helpers.
+
+fn newJson(kind: string) -> Json {
+    return Json {
+        kind: kind,
+        text: "",
+        ival: 0,
+        fval: 0.0,
+        bval: false,
+        items: [],
+        vals: [:]
+    }
+}
+
+fn isDigit(c: string) -> bool {
+    if (c == "") {
+        return false
+    }
+
+    return c in "0123456789"
+}
+
+fn isIndex(s: string) -> bool {
+    if (s == "") {
+        return false
+    }
+
+    if (@string.len(s) > 18) {
+        return false
+    }
+
+    for (c in s) {
+        if (!isDigit(c)) {
+            return false
+        }
+    }
+
+    return true
+}
+
+fn hexValue(c: string) -> int {
+    if (c == "") {
+        return -1
+    }
+
+    return @string.indexOf("0123456789abcdef", @string.toLower(c))
+}
+
+fn hex4Text(code: int) -> string {
+    let digits = "0123456789abcdef"
+    let result = ""
+    let value = code
+
+    for (i in 0..4) {
+        result = @string.charAt(digits, value % 16) + result
+        value = value / 16
+    }
+
+    return result
+}
+
+// Gets part of the character array and joins it back together.
+// Probably not the most exciting function in the world.
+
+fn joinRange(cs: array<string>, start: int, end: int) -> string {
+    let last = end
+
+    if (last > @array.len(cs)) {
+        last = @array.len(cs)
+    }
+
+    if (last <= start) {
+        return ""
+    }
+
+    return @array.join(@array.slice(cs, start, last), "")
+}
+
+
+// Splits paths like "user.name" into separate parts.
+// A backslash can be used when a key contains a dot.
+
+fn splitPath(p: string) -> array<string> {
+    let result: array<string> = []
+    let current = ""
+    let chars = @string.split(p, "")
+    let i = 0
+
+    while (i < @array.len(chars)) {
+        let c = chars[i]
+
+        if (c == "\\" && i + 1 < @array.len(chars)) {
+            current += chars[i + 1]
+            i += 2
+        } elif (c == ".") {
+            result.push(current)
+            current = ""
+            i += 1
+        } else {
+            current += c
+            i += 1
+        }
+    }
+
+    result.push(current)
+
+    return result
+}
+
+fn whereIs(p: string) -> string {
+    if (p == "") {
+        return "the root value"
+    }
+
+    return "'${p}'"
+}
+
+fn describeChar(c: string) -> string {
+    if (c == "") {
+        return "end of input"
+    }
+
+    if (c in CONTROL) {
+        return "control character #${@char.code(c)}"
+    }
+
+    return "'${c}'"
+}
+
+
+// The actual parser.
+// It reads the input one character at a time.
+
+struct JsonReader {
+    cs: array<string>,
+    n: int,
+    pos: int,
+    maxDepth: int
+
+    // Gets the current character. Empty string means we're done.
+
+    fn peek() -> string {
+        if (me.pos >= me.n) {
+            return ""
+        }
+
+        return me.cs[me.pos]
+    }
+
+    fn peekAt(k: int) -> string {
+        if (me.pos + k >= me.n) {
+            return ""
+        }
+
+        return me.cs[me.pos + k]
+    }
+
+    // Finds the line and column for an error.
+    // This is a bit basic, but it gets the job done.
+
+    fn where(at: int) -> string {
+        let line = 1
+        let column = 1
+        let i = 0
+
+        while (i < at && i < me.n) {
+            if (me.cs[i] == "\n") {
+                line += 1
+                column = 1
+            } else {
+                column += 1
+            }
+
+            i += 1
+        }
+
+        return "at line ${line}, column ${column}"
+    }
+
+    fn found() -> string {
+        return describeChar(me.peek())
+    }
+
+    fn skipSpace() {
+        while (me.pos < me.n) {
+            let c = me.peek()
+
+            if (c == " " || c == "\n" || c == "\r" || c == "\t") {
+                me.pos += 1
+            } else {
+                break
+            }
+        }
+    }
+
+    fn digits() {
+        while (isDigit(me.peek())) {
+            me.pos += 1
+        }
+    }
+
+    // Reads whatever JSON value is next.
+
+    fn value(depth: int) -> Json {
+        me.skipSpace()
+
+        let c = me.peek()
+
+        if (c == "") {
+            throw "jsonr: unexpected end of input ${me.where(me.pos)}"
+        }
+
+        if (c == "{") {
+            return me.readObject(depth + 1)
+        }
+
+        if (c == "[") {
+            return me.readArray(depth + 1)
+        }
+
+        if (c == "\"") {
+            let result = newJson("string")
+            result.text = me.readString()
+            return result
+        }
+
+        if (c == "t" || c == "f" || c == "n") {
+            return me.readKeyword()
+        }
+
+        if (c == "-" || isDigit(c)) {
+            return me.readNumber()
+        }
+
+        throw "jsonr: unexpected ${me.found()} where a value was expected ${me.where(me.pos)}"
+    }
+
+    fn expectWord(word: string) {
+        let start = me.pos
+
+        for (c in word) {
+            if (me.peek() != c) {
+                throw "jsonr: invalid literal, expected '${word}' ${me.where(start)}"
+            }
+
+            me.pos += 1
+        }
+    }
+
+    fn readKeyword() -> Json {
+        let c = me.peek()
+
+        if (c == "t") {
+            me.expectWord("true")
+
+            let result = newJson("bool")
+            result.bval = true
+
+            return result
+        }
+
+        if (c == "f") {
+            me.expectWord("false")
+            return newJson("bool")
+        }
+
+        me.expectWord("null")
+
+        return newJson("null")
+    }
+
+    // Numbers are kept as text too, just in case we need the exact value later.
+
+    fn readNumber() -> Json {
+        let start = me.pos
+        let isFloat = false
+
+        if (me.peek() == "-") {
+            me.pos += 1
+        }
+
+        let c = me.peek()
+
+        if (c == "0") {
+            me.pos += 1
+
+            if (isDigit(me.peek())) {
+                throw "jsonr: leading zeros are not allowed ${me.where(start)}"
+            }
+        } elif (isDigit(c)) {
+            me.digits()
+        } else {
+            throw "jsonr: invalid number, found ${me.found()} ${me.where(me.pos)}"
+        }
+
+        if (me.peek() == ".") {
+            isFloat = true
+            me.pos += 1
+
+            if (!isDigit(me.peek())) {
+                throw "jsonr: a digit must follow the decimal point ${me.where(me.pos)}"
+            }
+
+            me.digits()
+        }
+
+        if (me.peek() == "e" || me.peek() == "E") {
+            isFloat = true
+            me.pos += 1
+
+            if (me.peek() == "+" || me.peek() == "-") {
+                me.pos += 1
+            }
+
+            if (!isDigit(me.peek())) {
+                throw "jsonr: a digit must follow the exponent ${me.where(me.pos)}"
+            }
+
+            me.digits()
+        }
+
+        let raw = joinRange(me.cs, start, me.pos)
+
+        if (isFloat) {
+            let result = newJson("float")
+            result.text = raw
+            result.fval = @into.float(raw)
+
+            return result
+        }
+
+        let result = newJson("int")
+        result.text = raw
+
+        try {
+            result.ival = @into.int(raw)
+        } catch (e: string) {
+            result.kind = "float"
+            result.fval = @into.float(raw)
+        }
+
+        return result
+    }
+
+    // Reads a quoted string.
+
+    fn readString() -> string {
+        let result = ""
+
+        me.pos += 1
+
+        while (me.pos < me.n) {
+            let c = me.peek()
+
+            if (c == "\"") {
+                me.pos += 1
+                return result
+            }
+
+            if (c == "\\") {
+                me.pos += 1
+                result += me.escape()
+                continue
+            }
+
+            if (c in CONTROL) {
+                throw "jsonr: a string cannot hold ${describeChar(c)} ${me.where(me.pos)}"
+            }
+
+            result += c
+            me.pos += 1
+        }
+
+        throw "jsonr: unterminated string ${me.where(me.pos)}"
+    }
+
+    // Handles things like \n, \t and \u0041.
+
+    fn escape() -> string {
+        let slash = me.pos - 1
+        let c = me.peek()
+
+        if (c == "") {
+            throw "jsonr: unterminated string ${me.where(slash)}"
+        }
+
+        me.pos += 1
+
+        if (c == "\"") {
+            return "\""
+        }
+
+        if (c == "\\") {
+            return "\\"
+        }
+
+        if (c == "/") {
+            return "/"
+        }
+
+        if (c == "b") {
+            return @char.fromCode(8)
+        }
+
+        if (c == "f") {
+            return @char.fromCode(12)
+        }
+
+        if (c == "n") {
+            return "\n"
+        }
+
+        if (c == "r") {
+            return "\r"
+        }
+
+        if (c == "t") {
+            return "\t"
+        }
+
+        if (c == "u") {
+            return me.unicodeEscape(slash)
+        }
+
+        throw "jsonr: invalid escape '\\${c}' ${me.where(slash)}"
+    }
+
+    // Unicode is a little annoying because of surrogate pairs.
+    // But hey, we support it now.
+
+    fn unicodeEscape(slash: int) -> string {
+        let code = me.hex4(slash)
+
+        if (code >= 0xD800 && code <= 0xDBFF) {
+            if (me.peek() != "\\" || me.peekAt(1) != "u") {
+                throw "jsonr: a high surrogate must be followed by a low one ${me.where(slash)}"
+            }
+
+            me.pos += 2
+
+            let low = me.hex4(slash)
+
+            if (low < 0xDC00 || low > 0xDFFF) {
+                throw "jsonr: a high surrogate must be followed by a low one ${me.where(slash)}"
+            }
+
+            code = 0x10000 + (code - 0xD800) * 1024 + (low - 0xDC00)
+        } elif (code >= 0xDC00 && code <= 0xDFFF) {
+            throw "jsonr: a low surrogate has no high one before it ${me.where(slash)}"
+        }
+
+        return @char.fromCode(code)
+    }
+
+    fn hex4(slash: int) -> int {
+        let result = 0
+        let i = 0
+
+        while (i < 4) {
+            let digit = hexValue(me.peek())
+
+            if (digit < 0) {
+                throw "jsonr: invalid \\u escape, expected 4 hex digits ${me.where(slash)}"
+            }
+
+            result = result * 16 + digit
+
+            me.pos += 1
+            i += 1
+        }
+
+        return result
+    }
+
+    // Objects are just maps of keys to values.
+
+    fn readObject(depth: int) -> Json {
+        if (depth > me.maxDepth) {
+            throw "jsonr: nesting deeper than ${me.maxDepth} levels ${me.where(me.pos)}"
+        }
+
+        let result = newJson("object")
+
+        me.pos += 1
+        me.skipSpace()
+
+        if (me.peek() == "}") {
+            me.pos += 1
+            return result
+        }
+
+        while (true) {
+            me.skipSpace()
+
+            if (me.peek() != "\"") {
+                throw "jsonr: expected a string key, found ${me.found()} ${me.where(me.pos)}"
+            }
+
+            let keyAt = me.pos
+            let key = me.readString()
+
+            if (result.vals.has(key)) {
+                throw "jsonr: duplicate key '${key}' ${me.where(keyAt)}"
+            }
+
+            me.skipSpace()
+
+            if (me.peek() != ":") {
+                throw "jsonr: expected ':' after the key, found ${me.found()} ${me.where(me.pos)}"
+            }
+
+            me.pos += 1
+
+            result.vals[key] = me.value(depth)
+
+            me.skipSpace()
+
+            let c = me.peek()
+
+            if (c == ",") {
+                me.pos += 1
+            } elif (c == "}") {
+                me.pos += 1
+                break
+            } else {
+                throw "jsonr: expected ',' or '}', found ${me.found()} ${me.where(me.pos)}"
+            }
+        }
+
+        return result
+    }
+
+    // Arrays are a bit simpler. Just keep adding values.
+
+    fn readArray(depth: int) -> Json {
+        if (depth > me.maxDepth) {
+            throw "jsonr: nesting deeper than ${me.maxDepth} levels ${me.where(me.pos)}"
+        }
+
+        let result = newJson("array")
+
+        me.pos += 1
+        me.skipSpace()
+
+        if (me.peek() == "]") {
+            me.pos += 1
+            return result
+        }
+
+        while (true) {
+            result.items.push(me.value(depth))
+
+            me.skipSpace()
+
+            let c = me.peek()
+
+            if (c == ",") {
+                me.pos += 1
+            } elif (c == "]") {
+                me.pos += 1
+                break
+            } else {
+                throw "jsonr: expected ',' or ']', found ${me.found()} ${me.where(me.pos)}"
+            }
+        }
+
+        return result
+    }
+}
+
+
+// Starts the reader and makes sure there isn't random stuff after the JSON.
+
+fn readDocument(text: string, maxDepth: int) -> Json {
+    if (maxDepth < 1) {
+        throw "jsonr: maxDepth must be at least 1"
+    }
+
+    let chars: array<string> = @string.split(text, "")
+
+    let reader = JsonReader {
+        cs: chars,
+        n: @array.len(chars),
+        pos: 0,
+        maxDepth: maxDepth
+    }
+
+    // Sometimes files start with this weird character.
+    if (reader.n > 0 && reader.cs[0] == @char.fromCode(65279)) {
+        reader.pos = 1
+    }
+
+    let result = reader.value(0)
+
+    reader.skipSpace()
+
+    if (reader.pos < reader.n) {
+        throw "jsonr: found ${reader.found()} after the end of the value ${reader.where(reader.pos)}"
+    }
+
+    return result
+}
+
+
+// Writing JSON back to text.
+// Because parsing without being able to print it again would be sad.
+
+fn quoteString(s: string) -> string {
+    let result: array<string> = ["\""]
+
+    for (c in s) {
+        if (c == "\"") {
+            result.push("\\\"")
+        } elif (c == "\\") {
+            result.push("\\\\")
+        } elif (c == "\n") {
+            result.push("\\n")
+        } elif (c == "\r") {
+            result.push("\\r")
+        } elif (c == "\t") {
+            result.push("\\t")
+        } elif (c in CONTROL) {
+            let code = @char.code(c)
+
+            if (code == 8) {
+                result.push("\\b")
+            } elif (code == 12) {
+                result.push("\\f")
+            } else {
+                result.push("\\u" + hex4Text(code))
+            }
+        } else {
+            result.push(c)
+        }
+    }
+
+    result.push("\"")
+
+    return @array.join(result, "")
+}
+
+fn numberText(value: Json) -> string {
+    if (value.text != "") {
+        return value.text
+    }
+
+    if (value.kind == "int") {
+        return "${value.ival}"
+    }
+
+    return "${value.fval}"
+}
+
+fn newLine(indent: int, level: int, result: array<string>) {
+    if (indent > 0) {
+        result.push("\n" + @string.repeat(" ", indent * level))
+    }
+}
+
+// Writes a value to the output array.
+// Using an array here avoids doing string concatenation everywhere.
+
+fn writeJson(value: Json, indent: int, level: int, result: array<string>) {
+    if (value.kind == "null") {
+        result.push("null")
+    } elif (value.kind == "bool") {
+        if (value.bval) {
+            result.push("true")
+        } else {
+            result.push("false")
+        }
+    } elif (value.kind == "int" || value.kind == "float") {
+        result.push(numberText(value))
+    } elif (value.kind == "string") {
+        result.push(quoteString(value.text))
+    } elif (value.kind == "array") {
+        if (@array.len(value.items) == 0) {
+            result.push("[]")
+            return
+        }
+
+        result.push("[")
+
+        let first = true
+
+        for (item in value.items) {
+            if (!first) {
+                result.push(",")
+            }
+
+            first = false
+
+            newLine(indent, level + 1, result)
+            writeJson(item, indent, level + 1, result)
+        }
+
+        newLine(indent, level, result)
+
+        result.push("]")
+    } else {
+        if (@map.len(value.vals) == 0) {
+            result.push("{}")
+            return
+        }
+
+        result.push("{")
+
+        let first = true
+
+        for (key, child in value.vals) {
+            if (!first) {
+                result.push(",")
+            }
+
+            first = false
+
+            newLine(indent, level + 1, result)
+
+            result.push(quoteString(key))
+
+            if (indent > 0) {
+                result.push(": ")
+            } else {
+                result.push(":")
+            }
+
+            writeJson(child, indent, level + 1, result)
+        }
+
+        newLine(indent, level, result)
+
+        result.push("}")
+    }
+}
+// Dammit, ALMOST 1000 lines... Maybe if I...
+// blah
+// blah blah
+// blah blah blah
+// blah blah blah blah
+// blah blah blah blah blah
+// blah blah blah blah blah blah
+// blah blah blah blah blah blah blah...
+
+// Perfect.

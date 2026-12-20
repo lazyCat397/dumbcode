@@ -1,0 +1,44 @@
+// Basics
+
+print "hello";
+
+// Arithmetic
+var a = 1 + 2 * 3;
+print a;
+
+print 10 / 4;
+print -(3 - 5);
+
+// Strings
+var s = "foo" + "bar";
+print s;
+
+print "x" == "x";
+
+// Conditionals
+if (a > 5) {
+    print "big";
+} else {
+    print "small";
+}
+
+// Loops
+var i = 0;
+
+while (i < 3) {
+    print i;
+    i = i + 1;
+}
+
+// Booleans and comparisons
+print nil == nil;
+print !true or 1 < 2;
+print 3 != 3;
+
+// Scope
+{
+    var a = "inner";
+    print a;
+}
+
+print a;

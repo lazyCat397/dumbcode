@@ -1,0 +1,21 @@
+attach "jsonr.spg"
+
+// parsing
+let doc = jsonr.parse(
+    '{
+        "user": {
+            "id": 7, 
+            "tags": [
+                "a", "b"
+            ]
+        }
+    }'
+)
+
+// vals
+println(doc.getInt("user.id", 0))
+println(doc.getString("user.tags.1", ""))
+
+for (key, value in doc.vals) {
+    println(key)
+}

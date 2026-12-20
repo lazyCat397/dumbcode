@@ -1,0 +1,45 @@
+attach "bstrings.spg"
+
+let text: string = "Hello, Spaghetti World!" // more like "Goodbye world!"
+
+// removal
+println("Removal:",
+    text.remove("Spaghetti ")
+)
+
+// extraction
+println("Extraction:",
+    text.between("Hello, ", "!")
+)
+
+// replacement
+println("Replacement:",
+    text.replaceFirst("World", "bstrings")
+)
+
+// case manipulation
+println("Case manipulation:",
+    text.swapCase()
+)
+
+// formatting
+println("Formatting:",
+    text.surround("[", "]")
+)
+
+// transformation
+println("Transformation:",
+    text.reverse()
+)
+
+// vvalidation
+println("Validation:",
+    "12345".isNumeric()
+)
+
+// functional operations   
+println("Functional operations:",
+    "hello".map(fn(char: string) -> string {
+        return char.toUpper()
+    })
+)

@@ -1,0 +1,34 @@
+attach "ascii.spg"
+
+let text: string = "Hello123"
+
+println("Encoding:", 
+    text.isASCII(),
+    text.isPrintableASCII(),
+    text.containsASCII()
+)
+
+println("Character classification:",
+    "Hello".isAlpha(),
+    "12345".isNumeric(),
+    "Hello123".isAlphaNumeric()
+)
+
+println("Case:",
+    "HELLO".isUpper(),
+    "hello".isLower()
+    // these are covered with @char namespace, but they are not so cool
+)
+
+println("Whitespace:",
+    "   \t\n".isWhitespace()
+)
+
+println("Sanitization:",
+    "Helló World!".stripNonASCII()
+)
+
+println("Namespace:",
+    ascii.isAlpha("Spaghetti"),
+    ascii.isNumeric("777") // goddamn jackpot!
+)

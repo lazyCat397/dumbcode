@@ -1,0 +1,473 @@
+// string manipulation stuff
+// this took longer than it should have, but im happy
+
+public string::methods.add(fn removeFirst(str: string) -> string {
+    let index = me.indexOf(str)
+    if (index == -1) {
+        return me
+    }
+
+    let result =
+        me.substring(0, index) +
+        me.substring(index + str.len(), me.len())
+
+    return result
+})
+
+public string::methods.add(fn remove(str: string) -> string {
+    return me.replace(str, "")
+})
+
+public string::methods.add(fn removeLast(str: string) -> string {
+    let idx = me.lastIndexOf(str)
+
+    if (idx == -1) {
+        return me
+    }
+
+    return me.substring(0, idx) +
+        me.substring(idx + str.len(), me.len())
+})
+
+public string::methods.add(fn removePrefix(str: string) -> string {
+    if (!me.startsWith(str)) {
+        return me
+    }
+
+    return me.substring(str.len(), me.len())
+})
+
+public string::methods.add(fn removeSuffix(str: string) -> string {
+    if (!me.endsWith(str)) {
+        return me
+    }
+
+    return me.substring(0, me.len() - str.len())
+})
+
+
+// getting parts of strings or whatever
+
+public string::methods.add(fn before(str: string) -> string {
+    let i = me.indexOf(str)
+
+    if (i == -1) {
+        return me
+    }
+
+    return me.substring(0, i)
+})
+
+public string::methods.add(fn after(str: string) -> string {
+    let i = me.indexOf(str)
+
+    if (i == -1) {
+        return ""
+    }
+
+    return me.substring(i + str.len(), me.len())
+})
+
+public string::methods.add(fn between(start: string, end: string) -> string {
+    let startIndex = me.indexOf(start)
+
+    if (startIndex == -1) {
+        return ""
+    }
+
+    let content = me.substring(startIndex + start.len(), me.len())
+    let endIndex = content.indexOf(end)
+
+    if (endIndex == -1) {
+        return ""
+    }
+
+    return content.substring(0, endIndex)
+})
+
+public string::methods.add(fn first(count: int) -> string {
+    return me.substring(0, count)
+})
+
+public string::methods.add(fn last(count: int) -> string {
+    let start = me.len() - count
+
+    if (start < 0) {
+        start = 0
+    }
+
+    return me.substring(start, me.len())
+})
+
+
+// replacing stuff
+
+public string::methods.add(fn replaceFirst(old: string, new: string) -> string {
+    let idx = me.indexOf(old)
+
+    if (idx == -1) {
+        return me
+    }
+
+    return me.substring(0, idx) +
+        new +
+        me.substring(idx + old.len(), me.len())
+})
+
+public string::methods.add(fn replaceLast(old: string, new: string) -> string {
+    let idx = me.lastIndexOf(old)
+
+    if (idx == -1) {
+        return me
+    }
+
+    return me.substring(0, idx) +
+        new +
+        me.substring(idx + old.len(), me.len())
+})
+
+
+// capital letters and their evil twins
+
+public string::methods.add(fn capitalize() -> string {
+    if (me.len() == 0) {
+        return me
+    }
+
+    return me.charAt(0).toUpper() +
+        me.substring(1, me.len())
+})
+
+public string::methods.add(fn decapitalize() -> string {
+    if (me.len() == 0) {
+        return me
+    }
+
+    return me.charAt(0).toLower() +
+        me.substring(1, me.len())
+})
+
+public string::methods.add(fn swapCase() -> string {
+    let result = ""
+
+    for (i in 0..me.len()) {
+        let c = me.charAt(i)
+
+        if (c != c.toLower()) {
+            result += c.toLower()
+        } elif (c != c.toUpper()) {
+            result += c.toUpper()
+        } else {
+            result += c
+        }
+    }
+
+    return result
+})
+
+
+// formatting. very exciting.
+
+public string::methods.add(fn truncate(length: int, suffix: string) -> string {
+    if (me.len() <= length) {
+        return me
+    }
+
+    return me.substring(0, length) + suffix
+})
+
+public string::methods.add(fn surround(prefix: string, suffix: string) -> string {
+    return prefix + me + suffix
+})
+
+
+// counting things
+
+public string::methods.add(fn count(str: string) -> int {
+    if (str.len() == 0) {
+        return 0 // obviously
+    }
+
+    let total = 0
+    let og = me
+
+    while (og.contains(str)) {
+        og = og.removeFirst(str)
+        total += 1
+    }
+
+    return total
+})
+
+public string::methods.add(fn reverse() -> string {
+    let result = ""
+
+    for (i in 0..me.len()) {
+        result = me.charAt(i) + result
+    }
+
+    return result
+})
+
+
+// asking questions
+
+public string::methods.add(fn isEmpty() -> bool {
+    return me.len() == 0
+})
+
+public string::methods.add(fn isBlank() -> bool {
+    return me.trim().len() == 0
+})
+
+public string::methods.add(fn isNumeric() -> bool {
+    if (me.len() == 0) {
+        return false
+    }
+
+    for (i in 0..me.len()) {
+        let c = me.charAt(i)
+
+        if (!"0123456789".contains(c)) {
+            return false
+        }
+    }
+
+    return true
+})
+
+public string::methods.add(fn isAlpha() -> bool {
+    if (me.len() == 0) {
+        return false
+    }
+
+    let alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" // this is bullshit
+
+    for (i in 0..me.len()) {
+        if (!alphabet.contains(me.charAt(i))) {
+            return false
+        }
+    }
+
+    return true
+})
+
+public string::methods.add(fn isAlphanumeric() -> bool {
+    if (me.len() == 0) {
+        return false
+    }
+
+    let allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" // this is also bullshit, but even worse
+
+    for (i in 0..me.len()) {
+        if (!allowed.contains(me.charAt(i))) {
+            return false
+        }
+    }
+
+    return true
+})
+
+
+// the.. namespace version, oh no wait, that one comes later, forget it
+// its just slicing but easier
+public string::methods.add(fn filter(predicate: fn(string) -> bool) -> string {
+    let result = ""
+
+    for (i in 0..me.len()) {
+        let c = me.charAt(i)
+
+        if (predicate(c)) {
+            result += c
+        }
+    }
+
+    return result
+})
+
+public string::methods.add(fn map(transform: fn(string) -> string) -> string {
+    let result = ""
+
+    for (i in 0..me.len()) {
+        result += transform(me.charAt(i))
+    }
+
+    return result
+})
+
+public string::methods.add(fn each(action: fn(string) -> void) -> void {
+    for (i in 0..me.len()) {
+        action(me.charAt(i))
+    }
+})
+
+public string::methods.add(fn any(predicate: fn(string) -> bool) -> bool {
+    for (i in 0..me.len()) {
+        if (predicate(me.charAt(i))) {
+            return true
+        }
+    }
+    const nuhUh = false
+    return nuhUh
+})
+
+public string::methods.add(fn all(predicate: fn(string) -> bool) -> bool {
+    for (i in 0..me.len()) {
+        if (!predicate(me.charAt(i))) {
+            return false
+        }
+    }
+
+    return true
+})
+
+public string::methods.add(fn takeWhile(predicate: fn(string) -> bool) -> string {
+    let result = ""
+
+    for (i in 0..me.len()) {
+        let c = me.charAt(i)
+
+        if (!predicate(c)) {
+            break
+        }
+
+        result += c
+    }
+
+    return result
+})
+
+// damn thats a big chunk of code :O
+// anyway now we do it all again, cause... yeah
+public namespace bstrings {
+    // removing stuff
+
+    public fn removeFirst(target: string, str: string) -> string {
+        return target.removeFirst(str)
+    }
+
+    public fn remove(target: string, str: string) -> string {
+        return target.remove(str)
+    }
+
+    public fn removeLast(target: string, str: string) -> string {
+        return target.removeLast(str)
+    }
+
+    public fn removePrefix(target: string, str: string) -> string {
+        return target.removePrefix(str)
+    }
+
+    public fn removeSuffix(target: string, str: string) -> string {
+        return target.removeSuffix(str) // FUCK THIS
+    }
+
+    public fn before(target: string, str: string) -> string {
+        return target.before(str)
+    }
+
+    public fn after(target: string, str: string) -> string {
+        return target.after(str)
+    }
+
+    public fn between(target: string, start: string, end: string) -> string {
+        return target.between(start, end)
+    }
+
+    public fn first(target: string, count: int) -> string {
+        return target.first(count)
+    }
+
+    public fn last(target: string, count: int) -> string {
+        return target.last(count)
+    }
+
+    // replace striiing, yes, striiing
+    public fn replaceFirst(target: string, old: string, new: string) -> string {
+        return target.replaceFirst(old, new)
+    }
+
+    public fn replaceLast(target: string, old: string, new: string) -> string {
+        return target.replaceLast(old, new)
+    }
+
+    // caps and stuff, oh wait? cap?
+    public fn capitalize(target: string) -> string {
+        return target.capitalize()
+    }
+
+    public fn decapitalize(target: string) -> string {
+        return target.decapitalize()
+    }
+
+    public fn swapCase(target: string) -> string {
+        return target.swapCase()
+    }
+
+    // formatting again.. I FUCKING HATE MICROSHIT WORD
+    public fn truncate(target: string, length: int, suffix: string) -> string {
+        return target.truncate(length, suffix)
+    }
+
+    public fn surround(target: string, prefix: string, suffix: string) -> string {
+        return target.surround(prefix, suffix)
+    }
+
+    // counting
+
+    public fn count(target: string, str: string) -> int {
+        return target.count(str)
+    }
+
+    public fn reverse(target: string) -> string {
+        return target.reverse()
+    }
+
+    // is it though?
+    public fn isEmpty(target: string) -> bool {
+        return target.isEmpty()
+    }
+
+    public fn isBlank(target: string) -> bool {
+        return target.isBlank()
+    }
+
+    public fn isNumeric(target: string) -> bool {
+        return target.isNumeric()
+    }
+
+    public fn isAlpha(target: string) -> bool {
+        return target.isAlpha()
+    }
+
+    public fn isAlphanumeric(target: string) -> bool {
+        return target.isAlphanumeric()
+    }
+
+    // functional stuff! finally!
+    public fn filter(target: string, predicate: fn(string) -> bool) -> string {
+        return target.filter(predicate)
+    }
+
+    public fn map(target: string, transform: fn(string) -> string) -> string {
+        return target.map(transform)
+    }
+
+    public fn each(target: string, action: fn(string) -> void) -> void {
+        target.each(action)
+    }
+
+    public fn any(target: string, predicate: fn(string) -> bool) -> bool {
+        return target.any(predicate)
+    }
+
+    public fn all(target: string, predicate: fn(string) -> bool) -> bool {
+        return target.all(predicate)
+        ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    }
+
+    public fn takeWhile(target: string, predicate: fn(string) -> bool) -> string {
+        return target.takeWhile(predicate)
+    }
+}
+// fuck you, this could have been a one-liner
