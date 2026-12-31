@@ -1,0 +1,451 @@
+/*!
+ * ## String methods for Spaghetti
+ * 
+ * removal, extraction, replacement, case,
+ * formatting, validation (ASCII-only character classes), functional
+ * operations, and ASCII inspection and sanitization.
+ * 
+ * > Every function is a method on `string`, so use them as `text.removePrefix("x")`.
+ */
+
+// removal + trimming
+
+/// `text.removeFirst(str)`: the text with the first occurrence of str removed. the text is unchanged when str is not there
+public string::methods.add(fn removeFirst(str: string) -> string {
+    let index = me.indexOf(str);
+    if (index == -1) {
+        return me;
+    }
+
+    let result =
+        me.substring(0, index) +
+        me.substring(index + str.len(), me.len());
+
+    return result;
+});
+
+/// `text.remove(str)`: the text with every occurrence of str removed
+public string::methods.add(fn remove(str: string) -> string {
+    return me.replace(str, "");
+});
+
+/// `text.removeLast(str)`: the text with the last occurrence of str removed. the text is unchanged when str is not there
+public string::methods.add(fn removeLast(str: string) -> string {
+    let index = me.lastIndexOf(str);
+
+    if (index == -1) {
+        return me;
+    }
+
+    return me.substring(0, index) +
+        me.substring(index + str.len(), me.len());
+});
+
+/// `text.removePrefix(str)`: the text without str at its start. the text is unchanged when it does not start with str
+public string::methods.add(fn removePrefix(str: string) -> string {
+    if (!me.startsWith(str)) {
+        return me;
+    }
+
+    return me.substring(str.len(), me.len());
+});
+
+/// `text.removeSuffix(str)`: the text without str at its end. the text is unchanged when it does not end with str
+public string::methods.add(fn removeSuffix(str: string) -> string {
+    if (!me.endsWith(str)) {
+        return me;
+    }
+
+    return me.substring(0, me.len() - str.len());
+});
+
+// extraction + slicing
+
+/// `text.before(str)`: the text before the first occurrence of str. the whole text when str is not there
+public string::methods.add(fn before(str: string) -> string {
+    let index = me.indexOf(str);
+
+    if (index == -1) {
+        return me;
+    }
+
+    return me.substring(0, index);
+});
+
+/// `text.after(str)`: the text after the first occurrence of str. empty text when str is not there
+public string::methods.add(fn after(str: string) -> string {
+    let index = me.indexOf(str);
+
+    if (index == -1) {
+        return "";
+    }
+
+    return me.substring(index + str.len(), me.len());
+});
+
+/// `text.between(start, end)`: the text between the first start and the next end after it. empty text when either one is missing
+public string::methods.add(fn between(start: string, end: string) -> string {
+    let startIndex = me.indexOf(start);
+
+    if (startIndex == -1) {
+        return "";
+    }
+
+    let contentStart = startIndex + start.len();
+    let remaining = me.substring(contentStart, me.len());
+    let endIndex = remaining.indexOf(end);
+
+    if (endIndex == -1) {
+        return "";
+    }
+
+    return remaining.substring(0, endIndex);
+});
+
+/// `text.first(count)`: the first count characters. a count past the end gives the whole text; a count below zero gives empty text
+public string::methods.add(fn first(count: int) -> string {
+    let end = count;
+    if (end > me.len()) {
+        end = me.len();
+    }
+    if (end < 0) {
+        end = 0;
+    }
+    return me.substring(0, end);
+});
+
+/// `text.last(count)`: the last count characters. a count past the start gives the whole text; a count of zero or below gives empty text
+public string::methods.add(fn last(count: int) -> string {
+    if (count <= 0) {
+        return "";
+    }
+    let start = me.len() - count;
+
+    if (start < 0) {
+        start = 0;
+    }
+
+    return me.substring(start, me.len());
+});
+
+// replacement
+
+/// `text.replaceFirst(old, new)`: the text with the first occurrence of old replaced by new
+public string::methods.add(fn replaceFirst(old: string, new: string) -> string {
+    let index = me.indexOf(old);
+
+    if (index == -1) {
+        return me;
+    }
+
+    return me.substring(0, index) +
+        new +
+        me.substring(index + old.len(), me.len());
+});
+
+/// `text.replaceLast(old, new)`: the text with the last occurrence of old replaced by new
+public string::methods.add(fn replaceLast(old: string, new: string) -> string {
+    let index = me.lastIndexOf(old);
+
+    if (index == -1) {
+        return me;
+    }
+
+    return me.substring(0, index) + new
+        + me.substring(index + old.len(), me.len());
+});
+
+// case manipulation
+
+/// `text.capitalize()`: the text with its first character in uppercase
+public string::methods.add(fn capitalize() -> string {
+    if (me.len() == 0) {
+        return me;
+    }
+
+    return me.charAt(0).toUpper() +
+        me.substring(1, me.len());
+});
+
+/// `text.decapitalize()`: the text with its first character in lowercase
+public string::methods.add(fn decapitalize() -> string {
+    if (me.len() == 0) {
+        return me;
+    }
+
+    return me.charAt(0).toLower() +
+        me.substring(1, me.len());
+});
+
+/// `text.swapCase()`: each letter in the opposite case. characters without a case are kept
+public string::methods.add(fn swapCase() -> string {
+    let result = "";
+
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+
+        if (char != char.toLower()) {
+            result += char.toLower();
+        } elif (char != char.toUpper()) {
+            result += char.toUpper();
+        } else {
+            result += char;
+        }
+    }
+
+    return result;
+});
+
+// formatting
+
+/// `text.truncate(length, suffix)`: the text cut to length characters, with suffix added when it was cut. the text is unchanged when it already fits
+public string::methods.add(fn truncate(length: int, suffix: string) -> string {
+    if (me.len() <= length) {
+        return me;
+    }
+
+    return me.substring(0, length) + suffix;
+});
+
+/// `text.surround(prefix, suffix)`: the text with prefix before it and suffix after it
+public string::methods.add(fn surround(prefix: string, suffix: string) -> string {
+    return prefix + me + suffix;
+});
+
+// counting + transformation
+
+/// `text.count(str)`: how many times str occurs, counting from the start without overlaps. 0 for an empty str
+public string::methods.add(fn count(str: string) -> int {
+    if (str.len() == 0) {
+        return 0;
+    }
+
+    let total = 0;
+    let remaining = me;
+
+    while (remaining.contains(str)) {
+        remaining = remaining.removeFirst(str);
+        total += 1;
+    }
+
+    return total;
+});
+
+/// `text.reverse()`: the characters in reverse order
+public string::methods.add(fn reverse() -> string {
+    let result = "";
+
+    for (i in 0..me.len()) {
+        result = me.charAt(i) + result;
+    }
+
+    return result;
+});
+
+// validation
+
+/// `text.isEmpty()`: true when the text has no characters
+public string::methods.add(fn isEmpty() -> bool {
+    return me.len() == 0;
+});
+
+/// `text.isBlank()`: true when the text has nothing but whitespace, or no characters at all
+public string::methods.add(fn isBlank() -> bool {
+    return me.trim().len() == 0;
+});
+
+/// `text.isNumeric()`: true when the text is one or more ASCII digits 0-9
+public string::methods.add(fn isNumeric() -> bool {
+    if (me.len() == 0) {
+        return false;
+    }
+
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+
+        if (!"0123456789".contains(char)) {
+            return false;
+        }
+    }
+
+    return true;
+});
+
+/// `text.isAlpha()`: true when the text is one or more ASCII letters
+public string::methods.add(fn isAlpha() -> bool {
+    if (me.len() == 0) {
+        return false;
+    }
+
+    let alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    for (i in 0..me.len()) {
+        if (!alphabet.contains(me.charAt(i))) {
+            return false;
+        }
+    }
+
+    return true;
+});
+
+/// `text.isAlphanumeric()`: true when the text is one or more ASCII letters or digits
+public string::methods.add(fn isAlphanumeric() -> bool {
+    if (me.len() == 0) {
+        return false;
+    }
+
+    let allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    for (i in 0..me.len()) {
+        if (!allowed.contains(me.charAt(i))) {
+            return false;
+        }
+    }
+
+    return true;
+});
+
+// iteration + functional operations
+
+/// `text.filter(predicate)`: the characters for which predicate is true, in order
+public string::methods.add(fn filter(predicate: fn(string) -> bool) -> string {
+    let result = "";
+
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+
+        if (predicate(char)) {
+            result += char;
+        }
+    }
+
+    return result;
+});
+
+/// `text.map(transform)`: the text with each character replaced by transform(character)
+public string::methods.add(fn map(transform: fn(string) -> string) -> string {
+    let result = "";
+
+    for (i in 0..me.len()) {
+        result += transform(me.charAt(i));
+    }
+
+    return result;
+});
+
+/// `text.each(action)`: calls action with each character, in order
+public string::methods.add(fn each(action: fn(string) -> void) -> void {
+    for (i in 0..me.len()) {
+        action(me.charAt(i));
+    }
+});
+
+/// `text.any(predicate)`: true when predicate is true for at least one character
+public string::methods.add(fn any(predicate: fn(string) -> bool) -> bool {
+    for (i in 0..me.len()) {
+        if (predicate(me.charAt(i))) {
+            return true;
+        }
+    }
+
+    return false;
+});
+
+/// `text.all(predicate)`: true when predicate is true for every character. true for empty text
+public string::methods.add(fn all(predicate: fn(string) -> bool) -> bool {
+    for (i in 0..me.len()) {
+        if (!predicate(me.charAt(i))) {
+            return false;
+        }
+    }
+
+    return true;
+});
+
+/// `text.takeWhile(predicate)`: the characters from the start, up to the first one where predicate is false
+public string::methods.add(fn takeWhile(predicate: fn(string) -> bool) -> string {
+    let result = "";
+
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+
+        if (!predicate(char)) {
+            break;
+        }
+
+        result += char;
+    }
+
+    return result;
+});
+
+// ASCII inspection and sanitization
+
+const BSTRINGS_ASCII_PRINTABLE: string = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+const BSTRINGS_ASCII_SPACE: string = " \t\n\r"
+const BSTRINGS_UPPER: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+const BSTRINGS_LOWER: string = "abcdefghijklmnopqrstuvwxyz"
+
+// true when every character of str is in allowed. an empty str is true
+fn bstringsAllCharsIn(str: string, allowed: string) -> bool {
+    for (i in 0..str.len()) {
+        if (!allowed.contains(str.charAt(i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// `text.isASCII()`: true when every character is printable ASCII or one of space, tab, newline, carriage return. true for empty text
+public string::methods.add(fn isASCII() -> bool {
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+        if (!BSTRINGS_ASCII_PRINTABLE.contains(char) && !BSTRINGS_ASCII_SPACE.contains(char)) {
+            return false;
+        }
+    }
+    return true;
+});
+
+/// `text.hasASCII()`: true when at least one character is printable ASCII or whitespace
+public string::methods.add(fn hasASCII() -> bool {
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+        if (BSTRINGS_ASCII_PRINTABLE.contains(char) || BSTRINGS_ASCII_SPACE.contains(char)) {
+            return true;
+        }
+    }
+    return false;
+});
+
+/// `text.isPrintableASCII()`: true when every character is printable ASCII (from space to ~). true for empty text
+public string::methods.add(fn isPrintableASCII() -> bool {
+    return bstringsAllCharsIn(me, BSTRINGS_ASCII_PRINTABLE);
+});
+
+/// `text.isUpper()`: true when the text is one or more ASCII uppercase letters
+public string::methods.add(fn isUpper() -> bool {
+    return me.len() > 0 && bstringsAllCharsIn(me, BSTRINGS_UPPER);
+});
+
+/// `text.isLower()`: true when the text is one or more ASCII lowercase letters
+public string::methods.add(fn isLower() -> bool {
+    return me.len() > 0 && bstringsAllCharsIn(me, BSTRINGS_LOWER);
+});
+
+/// `text.isWhitespace()`: true when the text is one or more of space, tab, newline or carriage return
+public string::methods.add(fn isWhitespace() -> bool {
+    return me.len() > 0 && bstringsAllCharsIn(me, BSTRINGS_ASCII_SPACE);
+});
+
+/// `text.stripNonASCII()`: the text with every character that is not printable ASCII or whitespace removed
+public string::methods.add(fn stripNonASCII() -> string {
+    let result = "";
+    for (i in 0..me.len()) {
+        let char = me.charAt(i);
+        if (BSTRINGS_ASCII_PRINTABLE.contains(char) || BSTRINGS_ASCII_SPACE.contains(char)) {
+            result += char;
+        }
+    }
+    return result;
+});

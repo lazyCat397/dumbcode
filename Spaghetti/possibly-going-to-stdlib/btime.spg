@@ -1,0 +1,445 @@
+/*!
+ * ## `btime`: A library that gives you better timing functions and things.
+ * > This library targets the current `@time.*` weaknesses.
+ *
+ * Precision is milliseconds, because `@time` only exposes milliseconds.
+ * `now()` is monotonic (counted from program start) and is the right clock for measuring.
+ * `unix()` is the wall clock and can jump when the system clock is adjusted, so do not use it to measure durations.
+ *
+ * ```typescript
+ * attach #btime
+ *
+ * let start = btime.here()
+ * for (i in 0..100_000) {}
+ * let end = start.elapsed()
+ * println("took ${btime.format(end)}")
+ * ```
+ */
+
+/**
+ * A point in time. Created with `btime.here()`.
+ * It keeps its own start, so `elapsed()` is always relative to it.
+ */
+public struct Moment {
+    startMs: int,
+    startUnix: int,
+    lapMs: int
+
+    /// milliseconds since this moment was created or last restarted
+    public fn elapsed() -> int {
+        return btime.now() - me.startMs
+    }
+
+    /// seconds since this moment was created or last restarted
+    public fn elapsedSeconds() -> float {
+        return btime.toSeconds(me.elapsed())
+    }
+
+    /// true when more than limitMs milliseconds have passed
+    public fn isOver(limitMs: int) -> bool {
+        return me.elapsed() > limitMs
+    }
+
+    /// milliseconds left before budgetMs runs out; 0 when it already ran out
+    public fn remaining(budgetMs: int) -> int {
+        let left = budgetMs - me.elapsed()
+        if (left < 0) {
+            return 0
+        }
+        return left
+    }
+
+    /// milliseconds since the previous lap (or since the start); the lap mark moves to now
+    public fn lap() -> int {
+        let current = btime.now()
+        let delta = current - me.lapMs
+        me.lapMs = current
+        return delta
+    }
+
+    /// returns the elapsed milliseconds and starts counting again from now
+    public fn restart() -> int {
+        let delta = me.elapsed()
+        let current = btime.now()
+        me.startMs = current
+        me.startUnix = btime.unix()
+        me.lapMs = current
+        return delta
+    }
+
+    /// wall-clock time when this moment started, in milliseconds since 1970 UTC
+    public fn startedAtUnix() -> int {
+        return me.startUnix
+    }
+
+    /// elapsed time as human text, e.g. "1h 02m 03s" or "15ms"
+    public fn format() -> string {
+        return btime.format(me.elapsed())
+    }
+}
+
+/**
+ * A stopwatch that can be started, paused and resumed. Created with `btime.stopwatch()`.
+ * Time spent while stopped is not counted.
+ */
+public struct Stopwatch {
+    totalMs: int,
+    runningSince: int
+
+    /// starts counting; does nothing when already running
+    public fn start() {
+        if (me.isRunning()) {
+            return
+        }
+        me.runningSince = btime.now()
+    }
+
+    /// pauses counting and returns the total milliseconds so far
+    public fn stop() -> int {
+        if (me.isRunning()) {
+            me.totalMs += btime.now() - me.runningSince
+            me.runningSince = -1
+        }
+        return me.totalMs
+    }
+
+    /// stops and sets the total back to zero
+    public fn reset() {
+        me.totalMs = 0
+        me.runningSince = -1
+    }
+
+    /// true between start() and stop()
+    public fn isRunning() -> bool {
+        return me.runningSince >= 0
+    }
+
+    /// total milliseconds counted so far, including the current run
+    public fn elapsed() -> int {
+        if (me.isRunning()) {
+            return me.totalMs + btime.now() - me.runningSince
+        }
+        return me.totalMs
+    }
+
+    /// elapsed time as human text, e.g. "1h 02m 03s" or "15ms"
+    public fn format() -> string {
+        return btime.format(me.elapsed())
+    }
+}
+
+/**
+ * A countdown that finishes after a fixed duration. Created with `btime.countdown(ms)`.
+ */
+public struct Countdown {
+    startMs: int,
+    endMs: int
+
+    /// milliseconds left; 0 when it has finished
+    public fn remaining() -> int {
+        let left = me.endMs - btime.now()
+        if (left < 0) {
+            return 0
+        }
+        return left
+    }
+
+    /// true once the countdown has reached its end
+    public fn isDone() -> bool {
+        return btime.now() >= me.endMs
+    }
+
+    /// share of the countdown that has passed, from 0.0 (just started) to 1.0 (done)
+    public fn progress() -> float {
+        let total = me.endMs - me.startMs
+        if (total <= 0) {
+            return 1.0
+        }
+        let done = btime.now() - me.startMs
+        if (done >= total) {
+            return 1.0
+        }
+        if (done < 0) {
+            return 0.0
+        }
+        return @into.float(done) / @into.float(total)
+    }
+
+    /// adds ms milliseconds to the end of the countdown
+    public fn extend(ms: int) {
+        me.endMs += ms
+    }
+}
+
+/**
+ * Lets an action run at most once per interval. Created with `btime.throttle(intervalMs)`.
+ * Useful to limit how often something happens inside a fast loop.
+ */
+public struct Throttle {
+    intervalMs: int,
+    lastMs: int
+
+    /// true when the interval has passed since the last true answer (or it was never used); the next interval starts now
+    public fn ready() -> bool {
+        let current = btime.now()
+        if (me.lastMs < 0) {
+            me.lastMs = current
+            return true
+        }
+        if (current - me.lastMs >= me.intervalMs) {
+            me.lastMs = current
+            return true
+        }
+        return false
+    }
+
+    /// forgets the last answer, so the next ready() call returns true
+    public fn reset() {
+        me.lastMs = -1
+    }
+}
+
+/**
+ * Result of `btime.repeat`: how many runs were made and how long they took in total.
+ */
+public struct Bench {
+    runs: int,
+    totalMs: int
+
+    /// average milliseconds per run, as a float; 0.0 when there were no runs
+    public fn averageMs() -> float {
+        if (me.runs <= 0) {
+            return 0.0
+        }
+        return @into.float(me.totalMs) / @into.float(me.runs)
+    }
+
+    /// total time as human text, e.g. "1h 02m 03s" or "15ms"
+    public fn format() -> string {
+        return btime.format(me.totalMs)
+    }
+}
+
+/**
+ * Timing helpers. Everything here is measured in milliseconds unless the
+ * name says otherwise.
+ */
+public namespace btime {
+
+    /// captures the current moment
+    public fn here() -> Moment {
+        let current = now()
+        let wall = unix()
+        return Moment { startMs: current, startUnix: wall, lapMs: current }
+    }
+
+    /// a stopwatch that starts stopped; call start() on it to begin
+    public fn stopwatch() -> Stopwatch {
+        return Stopwatch { totalMs: 0, runningSince: -1 }
+    }
+
+    /// a countdown that finishes after ms milliseconds, starting now
+    public fn countdown(ms: int) -> Countdown {
+        let current = now()
+        return Countdown { startMs: current, endMs: current + ms }
+    }
+
+    /// a throttle that allows one true answer every intervalMs milliseconds
+    public fn throttle(intervalMs: int) -> Throttle {
+        return Throttle { intervalMs: intervalMs, lastMs: -1 }
+    }
+
+    /// monotonic milliseconds since the program started; use it to measure
+    public fn now() -> int {
+        return @time.uptime()
+    }
+
+    /// wall-clock milliseconds since 1970 UTC; use it for timestamps, not for durations
+    public fn unix() -> int {
+        return @time.unix()
+    }
+
+    /// the current UTC time as text, e.g. "2026-12-29T23:06:18Z"
+    public fn iso() -> string {
+        return @time.now()
+    }
+
+    /// milliseconds elapsed since an earlier value returned by now()
+    public fn sinceMs(startMs: int) -> int {
+        return now() - startMs
+    }
+
+    /// pauses the program for ms milliseconds
+    public fn sleep(ms: int) {
+        @time.sleep(ms)
+    }
+
+    /// runs action and returns how many milliseconds it took
+    public fn measure(action: fn() -> void) -> int {
+        let startMs = now()
+        action()
+        return now() - startMs
+    }
+
+    /// runs action runs times and returns the total and the average.
+    /// the whole batch is timed, so fast actions still give a useful average despite ms precision
+    public fn repeat(runs: int, action: fn() -> void) -> Bench {
+        let startMs = now()
+        let count = 0
+        while (count < runs) {
+            action()
+            count += 1
+        }
+        return Bench { runs: runs, totalMs: now() - startMs }
+    }
+
+    /// human text for a duration in milliseconds, e.g. "1h 02m 03s", "2m 05s", "4s 120ms", "15ms"
+    public fn format(ms: int) -> string {
+        let sign = ""
+        let rest = ms
+        if (rest < 0) {
+            sign = "-"
+            rest = -rest
+        }
+        let hours = rest / 3600000
+        let minutes = (rest / 60000) % 60
+        let seconds = (rest / 1000) % 60
+        let millis = rest % 1000
+        if (hours > 0) {
+            return "${sign}${hours}h ${pad2(minutes)}m ${pad2(seconds)}s"
+        }
+        if (minutes > 0) {
+            return "${sign}${minutes}m ${pad2(seconds)}s"
+        }
+        if (seconds > 0) {
+            return "${sign}${seconds}s ${pad3(millis)}ms"
+        }
+        return "${sign}${millis}ms"
+    }
+
+    /// digital clock text for a duration in milliseconds, e.g. 3723004 gives "01:02:03.004"
+    public fn clock(ms: int) -> string {
+        let sign = ""
+        let rest = ms
+        if (rest < 0) {
+            sign = "-"
+            rest = -rest
+        }
+        let hours = rest / 3600000
+        let minutes = (rest / 60000) % 60
+        let seconds = (rest / 1000) % 60
+        let millis = rest % 1000
+        return "${sign}${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}.${pad3(millis)}"
+    }
+
+    /// milliseconds as seconds, e.g. 1500 gives 1.5
+    public fn toSeconds(ms: int) -> float {
+        return @into.float(ms) / 1000.0
+    }
+
+    /// milliseconds as minutes, e.g. 90000 gives 1.5
+    public fn toMinutes(ms: int) -> float {
+        return @into.float(ms) / 60000.0
+    }
+
+    /// milliseconds as hours, e.g. 5400000 gives 1.5
+    public fn toHours(ms: int) -> float {
+        return @into.float(ms) / 3600000.0
+    }
+
+    /// seconds as whole milliseconds, rounded, e.g. 1.5 gives 1500
+    public fn fromSeconds(seconds: float) -> int {
+        return @into.int(@math.round(seconds * 1000.0))
+    }
+
+    /// minutes as whole milliseconds, rounded, e.g. 1.5 gives 90000
+    public fn fromMinutes(minutes: float) -> int {
+        return @into.int(@math.round(minutes * 60000.0))
+    }
+
+    /// hours as whole milliseconds, rounded, e.g. 1.5 gives 5400000
+    public fn fromHours(hours: float) -> int {
+        return @into.int(@math.round(hours * 3600000.0))
+    }
+
+    /// reads a duration such as "1h 30m", "2m5s", "250ms" or "1h2m3s4ms" into milliseconds.
+    /// units: h, m, s, ms (case-insensitive). integers only. returns none when the text is not valid
+    public fn parse(text: string) -> int? {
+        let input = @string.toLower(text) + " "
+        let total = 0
+        let value = 0
+        let hasValue = false
+        let unit = ""
+        let found = false
+        for (c in input) {
+            if (c in "abcdefghijklmnopqrstuvwxyz") {
+                unit += c
+            } else {
+                if (unit != "") {
+                    let ms = unitMs(unit)
+                    if (ms < 0) {
+                        return none
+                    }
+                    if (!hasValue) {
+                        return none
+                    }
+                    total += value * ms
+                    value = 0
+                    hasValue = false
+                    found = true
+                    unit = ""
+                }
+                if (c in "0123456789") {
+                    value = value * 10 + @into.int(c)
+                    hasValue = true
+                } elif (c == " ") {
+                    if (hasValue) {
+                        return none
+                    }
+                } else {
+                    return none
+                }
+            }
+        }
+        if (!found) {
+            return none
+        }
+        return total
+    }
+
+    /// same as parse, but returns fallback when the text is not valid
+    public fn parseOr(text: string, fallback: int) -> int {
+        let parsed = parse(text)
+        if (parsed == none) {
+            return fallback
+        }
+        return parsed
+    }
+
+    /// milliseconds for a unit name, or -1 when the unit is unknown
+    fn unitMs(unit: string) -> int {
+        if (unit == "h") {
+            return 3600000
+        }
+        if (unit == "m") {
+            return 60000
+        }
+        if (unit == "s") {
+            return 1000
+        }
+        if (unit == "ms") {
+            return 1
+        }
+        return -1
+    }
+
+    /// two digits with a leading zero, e.g. 7 gives "07"
+    fn pad2(n: int) -> string {
+        return @string.padStart("${n}", 2, "0")
+    }
+
+    /// three digits with leading zeros, e.g. 7 gives "007"
+    fn pad3(n: int) -> string {
+        return @string.padStart("${n}", 3, "0")
+    }
+}
